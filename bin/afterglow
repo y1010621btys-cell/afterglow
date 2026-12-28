@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""afterglow —— 身上的痕迹（余温）的命令行。给 AI 用（比如 Claude Code 里的它），也给你自己用。
+
+平时不用管：亲密留下的痕迹会自己记（第三方读对话）、自己按真实皮肤慢慢褪，
+新对话里递来的「此刻身上的样子」照着看就行。
+要查漏、补记、改错、加目录里没有的部位/道具时，才用这个命令。用它改的都会记成「AI 改的」，页面上看得到。
+
+  afterglow                         现在身上有什么（带 id）
+  afterglow add <部位> <种类> [选项]  补记一处。部位/种类/道具都写中文名，例：afterglow add 左侧颈 吻痕 -t 嘴 -f 3 -c "在车里吸的" -a 2h
+        -t 道具   -f 力度 1~5（1轻 2中 3重 4很重 5极重）   -n 几道/几个   -c 一句话起因（≤20字）
+        -a 多久前（30m / 2h / 1d，默认刚刚）   --him 记在 AI 自己身上（要开了「互相留」）
+  afterglow fix <id> [选项]          改错：-r 部位  -k 种类  -t 道具  -f  -n  -c  -a（只改写了的）
+  afterglow care <id> <护理>         冰敷 / 热敷 / 涂药 / 揉开 / 创可贴 / 芦荟 / 歇着 / 洗掉 / 遮瑕
+  afterglow gone <id>                已经没了（收进「淡去的」）
+  afterglow del <id>                 记错了，删掉（页面上能放回）
+  afterglow restore <id>             放回来
+  afterglow catalog [部位|种类|道具|护理]   看目录
+  afterglow new-region <名字> --near <挨着的已有部位> [--sided] [--group 分组] [--y 往下挪多少，负数往上]
+  afterglow new-type <名字> --like <像哪种已有痕迹> [--dur 12,24,48,96,120（力度1~5各几小时褪完）] [--group 分组]
+  afterglow new-tool <名字> [--group 分组] [--shape 留下的形状]
+  afterglow judge                    让第三方马上把攒着的对话读一遍
+  afterglow card                     看现在会递给 AI 的那张卡
+
+环境变量：AFTERGLOW_URL（默认 http://127.0.0.1:7788）、AFTERGLOW_TOKEN（服务器设了口令的话）。
+加 --as-user 表示是你自己改的（默认算 AI 改的）。
+"""
+
+import argparse
+import json
+import os
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+
+BASE = os.environ.get("AFTERGLOW_URL", "http://127.0.0.1:7788").rstrip("/")
+TOKEN = os.environ.get("AFTERGLOW_TOKEN") or ""
+BY = "him"
+
+
+def call(path, body=None):
+    req = urllib.request.Request(BASE + path, data=None if body is None else json.dumps(body).encode(),
+                                 headers=dict({"Content-Type": "application/json"}, **({"Authorization": "Bearer " + TOKEN} if TOKEN else {})), method="GET" if body is None else "POST")
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:
+            raw = r.read().decode("utf-8")
+    except urllib.error.HTTPError as e:
+        raw = e.read().decode("utf-8", "ignore")
+        try:
+            sys.exit("没成：" + json.loads(raw).get("error", raw))
+        except (ValueError, AttributeError):
+            sys.exit(f"没成：HTTP {e.code} {raw[:200]}")
+    except Exception as e:
+        sys.exit(f"连不上余温（{BASE}）：{e}")
+    try:
+        return json.loads(raw)
+    except ValueError:
+        return raw
+
+
+def post(path, **body):
+    body["by"] = BY
+    return call(path, {k: v for k, v in body.items() if v is not None})
+
+
+def show(v):
+    mn = v.get("main") or {}
+    print(f"{v['id']}  {v['region_name']} · {v['type_name']}  {mn.get('stage_name', '')}  {mn.get('cause', '')}")
+
+
+def main():
+    global BY
+    if "--as-user" in sys.argv:
+        sys.argv.remove("--as-user")
+        BY = "her"
+    if len(sys.argv) == 1:
+        print(call("/api/marks/text"))
+        return
+    if sys.argv[1] in ("help", "-h", "--help"):
+        print(__doc__.split("\n", 1)[1])
+        return
+    ap = argparse.ArgumentParser(prog="afterglow", add_help=False)
+    sp = ap.add_subparsers(dest="cmd")
+    sp.add_parser("list")
+    a = sp.add_parser("add"); a.add_argument("region"); a.add_argument("type")
+    f = sp.add_parser("fix"); f.add_argument("id"); f.add_argument("-r"); f.add_argument("-k")
+    for p in (a, f):
+        p.add_argument("-t"); p.add_argument("-f", type=int); p.add_argument("-n", type=int); p.add_argument("-c"); p.add_argument("-a")
+    a.add_argument("--him", action="store_true")
+    c = sp.add_parser("care"); c.add_argument("id"); c.add_argument("care")
+    for nm in ("gone", "del", "restore"):
+        sp.add_parser(nm).add_argument("id")
+    cat = sp.add_parser("catalog"); cat.add_argument("what", nargs="?", default="")
+    r = sp.add_parser("new-region"); r.add_argument("name"); r.add_argument("--near", required=True); r.add_argument("--sided", action="store_true")
+    r.add_argument("--group"); r.add_argument("--y", type=float, default=0)
+    t = sp.add_parser("new-type"); t.add_argument("name"); t.add_argument("--like", required=True); t.add_argument("--dur"); t.add_argument("--group")
+    o = sp.add_parser("new-tool"); o.add_argument("name"); o.add_argument("--group"); o.add_argument("--shape")
+    sp.add_parser("judge"); sp.add_parser("card")
+    x = ap.parse_args()
+
+    if x.cmd == "list":
+        print(call("/api/marks/text"))
+    elif x.cmd == "add":
+        res = post("/api/marks/add", who="him" if x.him else "her", region=x.region, type=x.type, tool=x.t, force=x.f or 2,
+                   count=x.n or 1, cause=x.c or "", hours_ago=x.a or 0)
+        print("记下了："); show(res["mark"])
+    elif x.cmd == "fix":
+        res = post("/api/marks/edit", id=x.id, region=x.r, type=x.k, tool=x.t, force=x.f, count=x.n, cause=x.c, hours_ago=x.a)
+        print("改好了："); show(res["mark"])
+    elif x.cmd == "care":
+        post("/api/marks/op", op="care", id=x.id, care=x.care); print("记下了")
+    elif x.cmd in ("gone", "del", "restore"):
+        post("/api/marks/op", op={"gone": "gone", "del": "delete", "restore": "restore"}[x.cmd], id=x.id)
+        print({"gone": "收进淡去的了", "del": "删掉了（页面上能放回）", "restore": "放回来了"}[x.cmd])
+    elif x.cmd == "catalog":
+        c = call("/api/marks/catalog")
+        w = x.what
+        if w in ("", "部位"):
+            print("【部位】（分左右的写 左X / 右X）")
+            for g in c["region_groups"]:
+                seen, names = set(), []
+                for rg in c["regions"]:
+                    if rg["group"] == g and rg["base"] not in seen:
+                        seen.add(rg["base"]); names.append(rg["name"][1:] if rg.get("side") else rg["name"])
+                if names:
+                    print(f"  {g}：" + "、".join(names))
+        for key, gk, label in (("types", "type_groups", "种类"), ("tools", "tool_groups", "道具")):
+            if w in ("", label):
+                print(f"【{label}】")
+                for g in c[gk]:
+                    names = [i["name"] for i in c[key] if i["group"] == g]
+                    if names:
+                        print(f"  {g}：" + "、".join(names))
+        if w in ("", "护理"):
+            print("【护理】" + "、".join(i["name"] for i in c["care"]))
+    elif x.cmd == "new-region":
+        print(post("/api/marks/catalog/add", kind="region", name=x.name, near=x.near, sided=x.sided or None, group=x.group, y_shift=x.y)["msg"])
+    elif x.cmd == "new-type":
+        dur = [float(v) for v in x.dur.replace("，", ",").split(",")] if x.dur else None
+        print(post("/api/marks/catalog/add", kind="type", name=x.name, like=x.like, dur=dur, group=x.group)["msg"])
+    elif x.cmd == "new-tool":
+        print(post("/api/marks/catalog/add", kind="tool", name=x.name, group=x.group, shape=x.shape)["msg"])
+    elif x.cmd == "judge":
+        res = post("/api/marks/judge")["res"]
+        print("网页：" + res["web"]["why"] + "；对话记录：" + res["tg"]["why"])
+    elif x.cmd == "card":
+        print(call("/api/marks/card?preview=1").get("text") or "（现在身上没什么可递的）")
+    else:
+        print(__doc__.split("\n", 1)[1])
+
+
+if __name__ == "__main__":
+    main()

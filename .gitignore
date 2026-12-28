@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.env
+data/
+*.json.tmp
+marks_data.json
+marks_log.jsonl
+.DS_Store

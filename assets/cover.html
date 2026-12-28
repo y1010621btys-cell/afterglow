@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>余温 · Afterglow — cover</title>
+<!-- 仓库封面：无头 Chrome 1280×640 截图 = assets/cover.png（夜间）；?day=1 是白天版 = assets/cover-day.png -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,300;1,400&family=DM+Mono:wght@300;400&family=Noto+Serif+SC:wght@300&family=Noto+Sans+SC:wght@300;400&display=block">
+<style>
+html,body{margin:0;width:1280px;height:640px;overflow:hidden}
+body{position:relative;font-family:'Noto Sans SC',-apple-system,'PingFang SC',sans-serif;-webkit-font-smoothing:antialiased;
+  --ink:#ECE8E6;--ink2:#B9B4B4;--muted:#8A8689;--hint:#5F5C61;background:#0F0F12}
+body.day{--ink:#1C1C1E;--ink2:#48484A;--muted:#6E6E73;--hint:#9A9A9F;background:#E6E3E3}
+#bg{position:absolute;inset:0;background:
+    radial-gradient(42% 60% at 70% 42%,rgba(120,60,110,.20) 0,transparent 70%),
+    radial-gradient(40% 55% at 12% 20%,rgba(70,62,86,.30) 0,transparent 72%),
+    radial-gradient(50% 50% at 95% 100%,rgba(48,52,80,.35) 0,transparent 70%),#0F0F12}
+body.day #bg{background:radial-gradient(50% 60% at 14% 30%,#F4EEEC 0,transparent 70%),radial-gradient(45% 55% at 92% 80%,#E3E1EA 0,transparent 72%),#E6E3E3}
+#grain{position:absolute;inset:0;opacity:.07;mix-blend-mode:overlay}
+#heat{position:absolute;left:0;top:0;width:1280px;height:640px}
+body:not(.day) #heat{mix-blend-mode:screen}
+.txt{position:absolute;left:96px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;width:470px}
+.en{font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-weight:300;font-size:84px;line-height:1;letter-spacing:-.5px;color:var(--ink)}
+.zh{font-family:'Noto Serif SC',serif;font-weight:300;font-size:21px;letter-spacing:14px;color:var(--ink2);margin:20px 0 0 4px}
+.sub{margin-top:44px;font-size:14.5px;font-weight:300;line-height:2.05;color:var(--muted);letter-spacing:.6px}
+.tag{position:absolute;left:100px;bottom:52px;font-family:'DM Mono',ui-monospace,monospace;font-weight:300;font-size:10.5px;letter-spacing:2.6px;color:var(--hint);text-transform:uppercase}
+.glass{position:absolute;right:92px;bottom:70px;width:300px;padding:17px 22px 15px;border-radius:22px;
+  background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.11);
+  box-shadow:0 20px 60px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.08);backdrop-filter:blur(24px) saturate(1.3);-webkit-backdrop-filter:blur(24px) saturate(1.3)}
+body.day .glass{background:rgba(255,255,255,.42);border-color:rgba(255,255,255,.7);box-shadow:0 18px 50px rgba(40,30,40,.08),inset 0 1px 0 rgba(255,255,255,.6)}
+.glass .k{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:2.2px;color:var(--muted)}
+.glass b{display:block;margin-top:6px;font-weight:400;font-size:14.5px;color:var(--ink)}
+.glass .bar{margin-top:14px;height:2px;border-radius:2px;background:linear-gradient(90deg,#E0485F 0%,#A83A6A 22%,#6E3560 44%,#A99A57 68%,#D9CFB8 88%,rgba(217,207,184,0) 100%)}
+.glass .st{display:flex;justify-content:space-between;margin-top:8px;font-size:10px;color:var(--ink2);opacity:.75;font-weight:300}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<canvas id="heat" width="1280" height="640"></canvas>
+<canvas id="grain" width="640" height="320"></canvas>
+<div class="txt">
+  <div class="en">Afterglow</div>
+  <div class="zh">余温</div>
+  <div class="sub">亲密留下的痕迹，按真实皮肤的样子<br>一天天淡下去——你的 AI 也看得见。</div>
+</div>
+<div class="tag">open source · self-hosted · MIT</div>
+<div class="glass">
+  <div class="k">LEFT NECK · HICKEY</div>
+  <b>左侧颈 · 吻痕</b>
+  <div class="bar"></div>
+  <div class="st"><span>鲜红</span><span>紫红</span><span>暗紫</span><span>黄褐</span><span>淡影</span></div>
+</div>
+<script>
+var DAY = /[?&]day=1/.test(location.search); if (DAY) document.body.classList.add('day');
+/* 跟页面同一套热成像色阶 */
+var STOPS = [[0,150,175,255,0],[.1,150,175,255,.28],[.28,180,160,255,.5],[.48,245,120,205,.72],[.66,255,92,150,.88],[.82,255,140,105,.95],[.94,255,214,130,1],[1,255,240,190,1]];
+var LUT = []; for (var i = 0; i < 256; i++){ var t = i / 255, k = 1; while (k < STOPS.length - 1 && t > STOPS[k][0]) k++;
+  var A = STOPS[k-1], B = STOPS[k], f = (t - A[0]) / (B[0] - A[0] || 1); LUT.push([1,2,3,4].map(function(j){ return A[j] + (B[j] - A[j]) * f; })); }
+var cv = document.getElementById('heat'), W = cv.width, H = cv.height, F = new Float32Array(W * H);
+var seed = 20261228; function rnd(){ seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+function add(cx, cy, sx, sy, ang, amp){
+  var c = Math.cos(ang), s = Math.sin(ang), r = Math.max(sx, sy) * 3.4;
+  for (var y = Math.max(0, cy - r | 0); y < Math.min(H, cy + r); y++) for (var x = Math.max(0, cx - r | 0); x < Math.min(W, cx + r); x++){
+    var dx = x - cx, dy = y - cy, u = dx * c + dy * s, w = -dx * s + dy * c; F[y * W + x] += amp * Math.exp(-(u * u / (2 * sx * sx) + w * w / (2 * sy * sy))); }
+}
+/* 吻痕：一片不规则的，十几个小热源错开叠，边上碎一点 */
+function hickey(cx, cy, r, amp){
+  add(cx, cy, r * .9, r * .72, rnd() * 3, amp * .55);
+  for (var i = 0; i < 14; i++){ var a = rnd() * 6.283, d = Math.sqrt(rnd()) * r * .85, rr = r * (.22 + rnd() * .3);
+    add(cx + Math.cos(a) * d, cy + Math.sin(a) * d * .8, rr, rr * (.7 + rnd() * .4), rnd() * 3, amp * (.16 + rnd() * .14)); }
+  for (var i = 0; i < 7; i++){ var a = rnd() * 6.283, d = r * (1.05 + rnd() * .45);   /* 边上一圈细细的红点 */
+    add(cx + Math.cos(a) * d, cy + Math.sin(a) * d * .8, 1.6 + rnd(), 1.6 + rnd(), 0, amp * .22); }
+}
+/* 指痕：一道弧上四个椭圆 */
+function fingers(cx, cy, amp, rot){
+  for (var i = 0; i < 4; i++){ var a = rot + (i - 1.5) * .26; add(cx + Math.sin(a) * 70, cy - Math.cos(a) * 70 + 70, 5.5, 8, a, amp * (i === 3 ? .7 : 1)); }
+}
+/* 抓痕：三道细短、微弯 */
+function scratches(cx, cy, amp){
+  for (var j = 0; j < 3; j++) for (var q = 0; q < 9; q++){ var tt = q / 8 - .5;
+    add(cx + j * 13 + tt * 22 + tt * tt * 10, cy + j * 3 + tt * 64, 2.2, 5.5, -.33, amp * (1 - Math.abs(tt) * 1.2)); }
+}
+/* 齿印：上下两排小弧 */
+function bite(cx, cy, amp){
+  for (var row = 0; row < 2; row++) for (var j = 0; j < 6; j++){ var a = Math.PI * (.14 + j * .72 / 5) + (row ? Math.PI : 0);
+    add(cx + Math.cos(a) * 17, cy + (row ? 2 : -2) - Math.sin(a) * 10, 2.4, 3, a + 1.57, amp * (.8 + rnd() * .3)); }
+}
+/* 构图：从左往右越来越凉，像一天天在褪 */
+hickey(730, 215, 30, 1.45); hickey(758, 238, 16, .7);   // 刚刚
+fingers(905, 300, 1.0, .35);            // 昨天
+scratches(1075, 140, .8);               // 两三天
+bite(640, 430, .75);
+hickey(1000, 430, 22, .55);             // 快淡了
+add(1160, 300, 16, 13, .4, .3);
+add(820, 520, 10, 8, 0, .35);
+var ctx = cv.getContext('2d'), im = ctx.createImageData(W, H), D = im.data;
+for (var i = 0; i < F.length; i++){ if (F[i] < .008) continue; var t = 1 - Math.exp(-1.25 * F[i]), c2 = LUT[Math.round(Math.min(1, t) * 255)];
+  D[i*4] = c2[0]; D[i*4+1] = c2[1]; D[i*4+2] = c2[2]; D[i*4+3] = c2[3] * 255 * (DAY ? 1 : .92); }
+ctx.putImageData(im, 0, 0);
+cv.style.filter = 'blur(1.4px)';
+/* 一层很细的颗粒，暗处不发闷 */
+var g = document.getElementById('grain'), gx = g.getContext('2d'), gi = gx.createImageData(g.width, g.height);
+for (var i = 0; i < gi.data.length; i += 4){ var v = rnd() * 255; gi.data[i] = gi.data[i+1] = gi.data[i+2] = v; gi.data[i+3] = 255; }
+gx.putImageData(gi, 0, 0); g.style.width = '1280px'; g.style.height = '640px';
+</script>
+</body>
+</html>
