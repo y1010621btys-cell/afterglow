@@ -85,14 +85,44 @@ function bite(cx, cy, amp){
   for (var row = 0; row < 2; row++) for (var j = 0; j < 6; j++){ var a = Math.PI * (.14 + j * .72 / 5) + (row ? Math.PI : 0);
     add(cx + Math.cos(a) * 17, cy + (row ? 2 : -2) - Math.sin(a) * 10, 2.4, 3, a + 1.57, amp * (.8 + rnd() * .3)); }
 }
-/* 构图：从左往右越来越凉，像一天天在褪 */
-hickey(730, 215, 30, 1.45); hickey(758, 238, 16, .7);   // 刚刚
-fingers(905, 300, 1.0, .35);            // 昨天
-scratches(1075, 140, .8);               // 两三天
-bite(640, 430, .75);
-hickey(1000, 430, 22, .55);             // 快淡了
-add(1160, 300, 16, 13, .4, .3);
-add(820, 520, 10, 8, 0, .35);
+/* 掌印：掌心 + 四指 + 拇指 */
+function hand(cx, cy, amp, rot){
+  var c = Math.cos(rot), sn = Math.sin(rot), P = function(x, y, sx, sy, a, k){ add(cx + x * c - y * sn, cy + x * sn + y * c, sx, sy, a + rot, amp * k); };
+  P(0, 18, 20, 17, 0, .7);
+  [[-21, -26, -.12], [-7, -34, -.04], [7, -33, .04], [20, -25, .14]].forEach(function(f){
+    for (var q = 0; q < 4; q++) P(f[0] + f[2] * q * 9, f[1] - q * 8, 5.2, 6.5, f[2], .55 - q * .05); });
+  for (var q = 0; q < 3; q++) P(-30 - q * 7, 14 - q * 6, 5.5, 6.5, -.7, .5);
+}
+/* 绳痕：一条短带，绳纹一节一节斜着 */
+function rope(cx, cy, len, ang, amp){
+  var c = Math.cos(ang), sn = Math.sin(ang);
+  for (var q = 0; q <= 20; q++){ var tt = q / 20 - .5, j = (rnd() - .5) * 1.6;
+    add(cx + c * tt * len - sn * j, cy + sn * tt * len + c * j, 1.7, 5.2, ang + .75, amp * (q % 2 ? .7 : 1.15) * (1 - Math.abs(tt) * .9)); }
+}
+/* 唇印：上唇两瓣 + 下唇一道 */
+function lips(cx, cy, amp){
+  add(cx - 9, cy - 4, 9, 4.5, .18, amp); add(cx + 9, cy - 4, 9, 4.5, -.18, amp);
+  add(cx, cy + 6, 14, 5, 0, amp * 1.1); add(cx, cy + 1, 4, 2, 0, -amp * .5);
+}
+/* 吸痕（玩具）：小实心圆，带淡边 */
+function cup(cx, cy, r, amp){ add(cx, cy, r, r, 0, amp); for (var i = 0; i < 10; i++){ var an = i * .628; add(cx + Math.cos(an) * r * 1.6, cy + Math.sin(an) * r * 1.6, 2.4, 2.4, 0, amp * .18); } }
+/* 瘀点：一小片细点 */
+function dots(cx, cy, r, amp){ for (var i = 0; i < 22; i++){ var an = rnd() * 6.283, d = Math.sqrt(rnd()) * r; add(cx + Math.cos(an) * d, cy + Math.sin(an) * d * .75, 1.5, 1.5, 0, amp * (.6 + rnd() * .6)); } }
+/* 夹痕：成对的两道 */
+function clamp(cx, cy, amp){ add(cx - 6, cy, 2.6, 8, .1, amp); add(cx + 6, cy, 2.6, 8, .1, amp); }
+
+/* 构图：几处刚留下的深色，周围越来越凉，像一天天在褪 */
+hickey(728, 205, 30, 1.6); hickey(756, 230, 16, .8);   // 刚刚，烫
+hand(960, 250, 1.35, .22);                              // 巴掌印，深
+scratches(1112, 110, 1.05);                             // 抓痕
+bite(845, 395, 1.1);                                    // 齿印
+rope(640, 470, 84, -.18, 1.15); rope(652, 500, 70, -.22, .75);   // 手腕两道绳痕，错开
+lips(1168, 330, .75);                                   // 唇印
+cup(1070, 400, 9, 1.2);                                 // 小圆吸痕
+dots(605, 300, 20, .9);                                 // 一小片瘀点
+clamp(1215, 205, .95);                                  // 夹痕
+hickey(985, 112, 13, .45);                              // 快淡了
+add(800, 545, 10, 8, 0, .35); add(1232, 440, 12, 10, .4, .3);
 var ctx = cv.getContext('2d'), im = ctx.createImageData(W, H), D = im.data;
 for (var i = 0; i < F.length; i++){ if (F[i] < .008) continue; var t = 1 - Math.exp(-1.25 * F[i]), c2 = LUT[Math.round(Math.min(1, t) * 255)];
   D[i*4] = c2[0]; D[i*4+1] = c2[1]; D[i*4+2] = c2[2]; D[i*4+3] = c2[3] * 255 * (DAY ? 1 : .92); }
